@@ -18,7 +18,7 @@ const icons: Record<string, ReactNode> = {
   external: <path d="M7 17 17 7M7 7h10v10"/>,
   star: <path d="m12 2 2.8 6.1 6.7 1-4.8 4.7 1.1 6.7-5.8-3.2-5.8 3.2 1.1-6.7-4.8-4.7 6.7-1Z"/>,
   folder: <path d="M3 6h7l2 2h9v11H3z"/>,
-  users: <><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a7 5 0 0 1 14 0v2m1-15a3 3 0 0 1 0 6m2 4a5 4 0 0 1 3 4v1"/></>,
+  users: <><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a7 5 0 0 1 14 0v2m1-15a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 4v1"/></>,
   layers: <path d="m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5M3 16l9 5 9-5"/>,
   shield: <><path d="m12 2 8 4v6c0 5-5 8-8 10-3-2-8-5-8-10V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></>,
   check: <path d="m5 12 4 4L19 6"/>,
@@ -246,13 +246,13 @@ export function AutoForm({ fields, initial = {}, quickFill, children, onSubmit }
     </div>
   })}{children(values)}</form>
 }
-const email:FieldSpec={key:'email',label:'Email kampus',sample:'ahmad.sudirman@unsap.ac.id',type:'email',placeholder:'nama@unsap.ac.id'}
+const email:FieldSpec={key:'email',label:'Email',sample:'ahmad.sudirman@unsap.ac.id',type:'email',placeholder:'nama@email.com'}
 const pass:FieldSpec={key:'password',label:'Kata sandi',sample:'UnsapDemo26!',type:'password',placeholder:'Masukkan kata sandi'}
 const quickAccounts:Record<PortalRole,string>={Mahasiswa:'maitsa@student.unsap.ac.id',Dosen:email.sample,Admin:adminIdentity.email}
 const registerFields:FieldSpec[]=[
   {key:'name',label:'Nama lengkap',sample:team[0]},
-  {...email,sample:'maitsa.maulida@student.unsap.ac.id',placeholder:'nama@student.unsap.ac.id'},
-  {key:'nim',label:'NIM',sample:teamIds[0]},
+  {...email,sample:'maitsa.maulida@student.unsap.ac.id',placeholder:'nama@email.com'},
+  {key:'nim',label:'NIM (12 digit)',sample:'260660121001',placeholder:'Contoh: 260660121001'},
   {key:'program',label:'Program studi',sample:'S1 Informatika',type:'select',options:['S1 Informatika','S1 Sistem Informasi']},
   pass,{...pass,key:'confirm',label:'Konfirmasi kata sandi'},
   {key:'agree',label:'Saya menyetujui Syarat & Ketentuan.',sample:'yes',type:'check'}
@@ -263,7 +263,7 @@ function Auth({page,go,run,login,notify,programs,registerUser,loginRole}:{page:s
   const fields=register?registerFields.map(f=>f.key==='program'?{...f,options:programs,sample:programs[0]||''}:f):forgot?[email]:[email,pass,{key:'remember',label:'Ingat saya',sample:'yes',type:'check' as const}]
   const title=register?'Buat Akun Baru':forgot?'Lupa Kata Sandi?':'Selamat Datang Kembali'
   return <div className="grid min-h-[calc(100dvh-48px)] place-items-center py-5"><div className={`${card} w-full p-5 sm:p-8 ${register?'max-w-[460px]':'max-w-[440px]'}`}>
-    <div className="mb-5 text-center"><div className="mx-auto mb-2 grid size-12 place-items-center rounded-xl bg-forest text-white"><Icon name="cap" size={27}/></div><p className="font-display text-base font-extrabold text-forest">SkillShowcase</p>{register && <div className="mt-3"><Badge>✓ Pendaftaran Akun Mahasiswa</Badge></div>}<h1 className="mt-3 text-2xl font-extrabold">{title}</h1><p className="mt-2 leading-relaxed text-muted">{register?'Lengkapi data Anda untuk mendaftar sebagai mahasiswa.':forgot?'Masukkan email kampus Anda untuk pemulihan kata sandi.':'Masukkan email dan kata sandi akun Anda untuk masuk.'}</p></div>
+    <div className="mb-5 text-center"><div className="mx-auto mb-2 grid size-12 place-items-center rounded-xl bg-forest text-white"><Icon name="cap" size={27}/></div><p className="font-display text-base font-extrabold text-forest">SkillShowcase</p>{register && <div className="mt-3"><Badge>✓ Pendaftaran Akun Mahasiswa</Badge></div>}<h1 className="mt-3 text-2xl font-extrabold">{title}</h1><p className="mt-2 leading-relaxed text-muted">{register?'Lengkapi data Anda untuk mendaftar sebagai mahasiswa.':forgot?'Masukkan alamat email aktif Anda untuk pemulihan kata sandi.':'Masukkan email dan kata sandi akun Anda untuk masuk.'}</p></div>
     {done ? <div role="status" className="rounded-xl bg-mint p-4 text-forest"><strong>Simulasi pemulihan berhasil.</strong><p className="mt-1">Pada layanan aktif, petunjuk pemulihan akan dikirim ke {done}. Tidak ada email yang dikirim dari demo ini.</p></div>
     :<AutoForm fields={fields} quickFill={page==='login'?(values,fill)=><fieldset className="rounded-xl border border-line bg-canvas p-2.5"><legend className="px-1 font-semibold text-forest">Masuk sebagai</legend><div className="flex flex-wrap gap-1.5">{(Object.keys(quickAccounts) as PortalRole[]).map(role=><button key={role} type="button" aria-pressed={values.email===quickAccounts[role]&&values.password===pass.sample} onClick={()=>fill({email:quickAccounts[role],password:pass.sample})} className={`min-h-11 flex-1 rounded-lg border px-2 font-semibold text-forest ${values.email===quickAccounts[role]&&values.password===pass.sample?'border-forest bg-mint':'border-line bg-white hover:bg-mint'}`}>{role}</button>)}</div></fieldset>:undefined} onSubmit={v=>{
       if(!fields.filter(f=>f.key!=='remember').every(f=>v[f.key]?.trim())) return notify('Lengkapi kolom yang wajib diisi.')
@@ -478,6 +478,14 @@ function upsert(entries:Entry[],item:Entry) { return entries.some(e=>e.id===item
 function draftFrom(p:Project):Values {
   return {title:p.title,category:categoryOf(p),year:String(p.year),desc:p.desc,file:p.file,link:p.link||'',tools:p.tech.join(', '),contribution:p.contribution||'',members:p.members.map(m=>team.includes(m)?`${teamIds[team.indexOf(m)]} - ${m}`:m).join(', ')}
 }
+function loadStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : fallback
+  } catch {
+    return fallback
+  }
+}
 export default function App() {
   const session=useRef<PortalRole|null>(null)
   const [route,setRoute]=useState(()=>allowedRoute(getRoute(),session.current))
@@ -497,10 +505,13 @@ export default function App() {
   const [messages,setMessages]=useState(baseMessages)
   const [alerts,setAlerts]=useState(seededAlerts)
   const [unread,setUnread]=useState<Record<string,string[]>>({Dosen:inbox.map(t=>t[0]),Mahasiswa:inbox.map(t=>t[0])})
-  const [adminUsers,setAdminUsers]=useState(initialUsers)
+  const [adminUsers,setAdminUsers]=useState<AdminUser[]>(()=>loadStorage('skillshowcase_users',initialUsers))
   const [admin,setAdmin]=useState(adminIdentity)
-  const [activation,setActivation]=useState<AdminUser[]>([])
-  const [audit,setAudit]=useState(initialAudit)
+  const [activation,setActivation]=useState<AdminUser[]>(()=>loadStorage('skillshowcase_activation',[]))
+  const [audit,setAudit]=useState(()=>loadStorage('skillshowcase_audit',initialAudit()))
+  useEffect(()=>{try{window.localStorage.setItem('skillshowcase_users',JSON.stringify(adminUsers))}catch{}},[adminUsers])
+  useEffect(()=>{try{window.localStorage.setItem('skillshowcase_activation',JSON.stringify(activation))}catch{}},[activation])
+  useEffect(()=>{try{window.localStorage.setItem('skillshowcase_audit',JSON.stringify(audit))}catch{}},[audit])
   const [registry,setRegistry]=useState(initialCategories)
   const [programs,setPrograms]=useState(initialPrograms)
   const [policy,setPolicy]=useState(originalPolicy)
@@ -596,8 +607,7 @@ export default function App() {
   const logAlert=(targetRole:Role,kind:Alert['kind'],title:string,text:string,target:string,project?:string)=>setAlerts(a=>[{id:Date.now(),role:targetRole,kind,title,text,target,project,at:timelineDate(),read:false},...a])
   const writeAudit=(action:string,status='Berhasil',actorName=admin.name,actorRole:Role='Admin')=>{
     const at=Date.now()
-    setAudit(old=>[{id:`${at}-${old.length}`,name:actorName,role:actorRole,action,at,ip:'—',status},...old])
-  }
+const [audit,setAudit]=useState<Audit[]>(()=>loadStorage('skillshowcase_audit',initialAudit()))  }
   const logout=()=>{
     if(pending.current)return
     session.current=null
@@ -605,15 +615,20 @@ export default function App() {
     navigate(loginRoute)
   }
   const registerUser=(v:Values)=>{
-    const same=(u:AdminUser)=>u.identifier===v.nim.trim()||u.email.toLowerCase()===v.email.trim().toLowerCase()
+    const nimValue=v.nim.trim()
+    const currentYear=new Date().getFullYear()%100
+    if(!/^\d{12}$/.test(nimValue))return 'Format NIM tidak valid. NIM harus terdiri dari 12 digit angka.'
+    const entryYear=Number(nimValue.slice(0,2))
+    if(entryYear<15||entryYear>currentYear)return `Tahun masuk pada NIM (${nimValue.slice(0,2)}) tidak valid.`
+    const same=(u:AdminUser)=>u.identifier===nimValue||u.email.toLowerCase()===v.email.trim().toLowerCase()
     if(activation.some(same))return 'Pendaftaran ini sudah ada dalam antrean aktivasi.'
     if(!activePrograms.includes(v.program))return 'Pilih program studi yang aktif.'
     const match=adminUsers.find(same)
-    const sample=match?.identifier===teamIds[0]&&v.nim===teamIds[0]&&v.email.toLowerCase()==='maitsa.maulida@student.unsap.ac.id'
+    const sample=match?.identifier===teamIds[0]&&nimValue===teamIds[0]&&v.email.toLowerCase()==='maitsa.maulida@student.unsap.ac.id'
     if(match&&!sample)return 'NIM atau email telah digunakan.'
     run(800,sample?'Simulasi berhasil. Akun contoh Maitsa sudah aktif.':'Pendaftaran masuk ke antrean aktivasi.',()=>{
       if(!sample){
-        setActivation(old=>[...old,{id:`reg-${Date.now()}`,identifier:v.nim.trim(),email:v.email.trim(),name:v.name.trim(),role:'Mahasiswa',unit:v.program,status:'Nonaktif'}])
+        setActivation(old=>[...old,{id:`reg-${Date.now()}`,identifier:nimValue,email:v.email.trim(),name:v.name.trim(),role:'Mahasiswa',unit:v.program,status:'Nonaktif'}])
         writeAudit(`Mendaftarkan akun ${v.name.trim()}`,'Menunggu',v.name.trim(),'Mahasiswa')
       }
       go('login')
