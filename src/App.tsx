@@ -226,17 +226,8 @@ export type FieldSpec = { key:string; label:string; sample:string; type?:'passwo
 export type Run = (time:number,message:string,action?:()=>void)=>void
 export function AutoForm({ fields, initial = {}, quickFill, children, onSubmit }: { fields:FieldSpec[]; initial?:Values; quickFill?:(values:Values,fill:(values:Values)=>void)=>ReactNode; children:(values:Values)=>ReactNode; onSubmit:(values:Values,submitter?:string)=>void }) {
   const [values,setValues]=useState<Values>(initial)
-  const [flashes,setFlashes]=useState<Record<string,boolean>>({})
   const [eyes,setEyes]=useState<Record<string,boolean>>({})
-  const pending=useRef(new Set<string>())
   const set=(k:string,v:string)=>setValues(old=>({...old,[k]:v}))
-  const fill=(f:FieldSpec)=>{
-    if(values[f.key]||pending.current.has(f.key)) return
-    pending.current.add(f.key)
-    setFlashes(o=>({...o,[f.key]:true}))
-    window.setTimeout(()=>{setValues(o=>o[f.key]?o:{...o,[f.key]:f.sample});pending.current.delete(f.key)},180)
-    window.setTimeout(()=>setFlashes(o=>({...o,[f.key]:false})),520)
-  }
   function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const button=(e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null
@@ -244,18 +235,14 @@ export function AutoForm({ fields, initial = {}, quickFill, children, onSubmit }
   }
   return <form onSubmit={submit} className="space-y-4">{quickFill?.(values,next=>{
     setValues(o=>({...o,...next}))
-    const keys=Object.keys(next)
-    setFlashes(o=>({...o,...Object.fromEntries(keys.map(k=>[k,true]))}))
-    window.setTimeout(()=>setFlashes(o=>({...o,...Object.fromEntries(keys.map(k=>[k,false]))})),450)
   })}{fields.map(f=>{
-    const style=`${field} ${flashes[f.key]?'ring-2 ring-forest/55':''}`
-    const props={ id:`form-${f.key}`, value:values[f.key]||'', onChange:(e:{target:{value:string}})=>set(f.key,e.target.value), onClick:()=>fill(f), placeholder:f.placeholder||`Masukkan ${f.label.toLowerCase()}` }
-    if(f.type==='check') return <label key={f.key} className="flex min-h-11 cursor-pointer items-center gap-3 font-medium"><input type="checkbox" className="size-5 accent-forest" checked={!!values[f.key]} onChange={e=>e.target.checked?fill(f):set(f.key,'')}/>{f.label}</label>
+    const props={ id:`form-${f.key}`, value:values[f.key]||'', onChange:(e:{target:{value:string}})=>set(f.key,e.target.value), placeholder:f.placeholder||`Masukkan ${f.label.toLowerCase()}` }
+    if(f.type==='check') return <label key={f.key} className="flex min-h-11 cursor-pointer items-center gap-3 font-medium"><input type="checkbox" className="size-5 accent-forest" checked={!!values[f.key]} onChange={e=>set(f.key,e.target.checked?'yes':'')}/>{f.label}</label>
     return <div key={f.key}><label htmlFor={props.id} className="mb-1.5 block font-semibold">{f.label}</label>
-      {f.type==='textarea' ? <textarea {...props} rows={f.key==='desc'?5:3} className={style}/>
-      :f.type==='select' ? <select {...props} className={style}><option value="">{f.placeholder||`Pilih ${f.label.toLowerCase()}`}</option>{f.options?.map(o=><option key={o}>{o}</option>)}</select>
-      :f.type==='upload' ? <button id={props.id} type="button" onClick={()=>fill(f)} className={`${style} flex min-h-23 items-center justify-center gap-3 border-dashed bg-canvas p-4 text-left text-forest`}>{values[f.key]?<span className="h-12 w-16 overflow-hidden rounded-lg"><Preview project={projectsData[1]}/></span>:<Icon name="upload"/>}<span>{values[f.key]||'Klik untuk melampirkan berkas contoh'}<span className="block text-muted">PDF · 14.2 MB {values[f.key]?'(contoh)':''}</span></span></button>
-      :<div className="relative"><input {...props} className={`${style} ${f.type==='password'?'pr-12':''}`} type={f.type==='password'&&!eyes[f.key]?'password':f.type==='email'?'email':'text'} autoComplete="off"/>{f.type==='password'&&<button type="button" aria-label={eyes[f.key]?'Sembunyikan kata sandi':'Tampilkan kata sandi'} aria-pressed={!!eyes[f.key]} onClick={()=>setEyes(o=>({...o,[f.key]:!o[f.key]}))} className="absolute top-0 right-0 grid size-11 place-items-center rounded-xl text-muted"><Icon name="eye" size={19}/></button>}</div>}
+      {f.type==='textarea' ? <textarea {...props} rows={f.key==='desc'?5:3} className={field}/>
+      :f.type==='select' ? <select {...props} className={field}><option value="">{f.placeholder||`Pilih ${f.label.toLowerCase()}`}</option>{f.options?.map(o=><option key={o}>{o}</option>)}</select>
+      :f.type==='upload' ? <label htmlFor={props.id} className={`${field} flex min-h-23 cursor-pointer items-center justify-center gap-3 border-dashed bg-canvas p-4 text-left text-forest`}><input id={props.id} type="file" className="hidden" onChange={e=>{const file=e.target.files?.[0];if(file)set(f.key,file.name)}}/>{values[f.key]?<span className="h-12 w-16 overflow-hidden rounded-lg"><Preview project={projectsData[1]}/></span>:<Icon name="upload"/>}<span>{values[f.key]||'Klik untuk memilih berkas PDF'}<span className="block text-muted">{values[f.key]?'Berkas dipilih':'Format PDF'}</span></span></label>
+      :<div className="relative"><input {...props} className={`${field} ${f.type==='password'?'pr-12':''}`} type={f.type==='password'&&!eyes[f.key]?'password':f.type==='email'?'email':'text'} autoComplete="off"/>{f.type==='password'&&<button type="button" aria-label={eyes[f.key]?'Sembunyikan kata sandi':'Tampilkan kata sandi'} aria-pressed={!!eyes[f.key]} onClick={()=>setEyes(o=>({...o,[f.key]:!o[f.key]}))} className="absolute top-0 right-0 grid size-11 place-items-center rounded-xl text-muted"><Icon name="eye" size={19}/></button>}</div>}
     </div>
   })}{children(values)}</form>
 }
@@ -268,7 +255,7 @@ const registerFields:FieldSpec[]=[
   {key:'nim',label:'NIM',sample:teamIds[0]},
   {key:'program',label:'Program studi',sample:'S1 Informatika',type:'select',options:['S1 Informatika','S1 Sistem Informasi']},
   pass,{...pass,key:'confirm',label:'Konfirmasi kata sandi'},
-  {key:'agree',label:'Saya menyetujui Syarat & Ketentuan demo.',sample:'yes',type:'check'}
+  {key:'agree',label:'Saya menyetujui Syarat & Ketentuan.',sample:'yes',type:'check'}
 ]
 function Auth({page,go,run,login,notify,programs,registerUser,loginRole}:{page:string;go:Go;run:Run;login:(role:PortalRole)=>void;notify:(s:string)=>void;programs:string[];registerUser:(v:Values)=>string;loginRole:(email:string)=>PortalRole|null}) {
   const [done,setDone]=useState('')
@@ -276,7 +263,7 @@ function Auth({page,go,run,login,notify,programs,registerUser,loginRole}:{page:s
   const fields=register?registerFields.map(f=>f.key==='program'?{...f,options:programs,sample:programs[0]||''}:f):forgot?[email]:[email,pass,{key:'remember',label:'Ingat saya',sample:'yes',type:'check' as const}]
   const title=register?'Buat Akun Baru':forgot?'Lupa Kata Sandi?':'Selamat Datang Kembali'
   return <div className="grid min-h-[calc(100dvh-48px)] place-items-center py-5"><div className={`${card} w-full p-5 sm:p-8 ${register?'max-w-[460px]':'max-w-[440px]'}`}>
-    <div className="mb-5 text-center"><div className="mx-auto mb-2 grid size-12 place-items-center rounded-xl bg-forest text-white"><Icon name="cap" size={27}/></div><p className="font-display text-base font-extrabold text-forest">SkillShowcase</p>{register && <div className="mt-3"><Badge>✓ Pendaftaran Akun Mahasiswa</Badge></div>}<h1 className="mt-3 text-2xl font-extrabold">{title}</h1><p className="mt-2 leading-relaxed text-muted">{register?'Lengkapi data untuk mencoba pendaftaran mahasiswa.':forgot?'Klik email kampus untuk mengisi contoh alamat dan mencoba pemulihan.':'Pilih akun uji untuk mengisi email dan kata sandi, lalu klik Masuk.'}</p></div>
+    <div className="mb-5 text-center"><div className="mx-auto mb-2 grid size-12 place-items-center rounded-xl bg-forest text-white"><Icon name="cap" size={27}/></div><p className="font-display text-base font-extrabold text-forest">SkillShowcase</p>{register && <div className="mt-3"><Badge>✓ Pendaftaran Akun Mahasiswa</Badge></div>}<h1 className="mt-3 text-2xl font-extrabold">{title}</h1><p className="mt-2 leading-relaxed text-muted">{register?'Lengkapi data Anda untuk mendaftar sebagai mahasiswa.':forgot?'Masukkan email kampus Anda untuk pemulihan kata sandi.':'Masukkan email dan kata sandi akun Anda untuk masuk.'}</p></div>
     {done ? <div role="status" className="rounded-xl bg-mint p-4 text-forest"><strong>Simulasi pemulihan berhasil.</strong><p className="mt-1">Pada layanan aktif, petunjuk pemulihan akan dikirim ke {done}. Tidak ada email yang dikirim dari demo ini.</p></div>
     :<AutoForm fields={fields} quickFill={page==='login'?(values,fill)=><fieldset className="rounded-xl border border-line bg-canvas p-2.5"><legend className="px-1 font-semibold text-forest">Masuk sebagai</legend><div className="flex flex-wrap gap-1.5">{(Object.keys(quickAccounts) as PortalRole[]).map(role=><button key={role} type="button" aria-pressed={values.email===quickAccounts[role]&&values.password===pass.sample} onClick={()=>fill({email:quickAccounts[role],password:pass.sample})} className={`min-h-11 flex-1 rounded-lg border px-2 font-semibold text-forest ${values.email===quickAccounts[role]&&values.password===pass.sample?'border-forest bg-mint':'border-line bg-white hover:bg-mint'}`}>{role}</button>)}</div></fieldset>:undefined} onSubmit={v=>{
       if(!fields.filter(f=>f.key!=='remember').every(f=>v[f.key]?.trim())) return notify('Lengkapi kolom yang wajib diisi.')
@@ -285,7 +272,7 @@ function Auth({page,go,run,login,notify,programs,registerUser,loginRole}:{page:s
       else if(forgot)run(600,'Simulasi pemulihan berhasil.',()=>setDone(v.email))
       else {const role=v.password===pass.sample?loginRole(v.email):null;if(role)run(700,'Berhasil masuk ke portal.',()=>login(role));else notify('Email atau kata sandi tidak cocok, atau akun belum aktif.')}
     }}>{()=> <><Button type="submit" after="arrow" className="w-full">{register?'Buat Akun':forgot?'Kirim Tautan Pemulihan':'Masuk'}</Button>{!register&&!forgot&&<Button tone="quiet" onClick={()=>go('forgot')} className="w-full">Lupa kata sandi?</Button>}</>}</AutoForm>}
-    <div className="mt-3 flex flex-col items-center border-t border-line pt-2">{register||forgot?<Button tone="quiet" onClick={()=>go('login')}>Kembali ke Masuk</Button>:<div className="flex flex-wrap items-center justify-center text-muted">Belum punya akun? <Button tone="quiet" onClick={()=>go('register')}>Daftar sekarang</Button></div>}<Button tone="quiet" icon="back" onClick={()=>go('home')}>Kembali ke Beranda</Button><p className="mt-2 text-center text-muted">Akun uji untuk demonstrasi. Gunakan hanya data contoh.</p></div>
+    <div className="mt-3 flex flex-col items-center border-t border-line pt-2">{register||forgot?<Button tone="quiet" onClick={()=>go('login')}>Kembali ke Masuk</Button>:<div className="flex flex-wrap items-center justify-center text-muted">Belum punya akun? <Button tone="quiet" onClick={()=>go('register')}>Daftar sekarang</Button></div>}<Button tone="quiet" icon="back" onClick={()=>go('home')}>Kembali ke Beranda</Button></div>
   </div></div>
 }
 
@@ -409,7 +396,7 @@ function AddProject({go,run,save,notify,draft,catalog}:{go:Go;run:Run;save:(v:Va
   const [values,setValues]=useState<Values>(draft||{})
   const sections=[['Informasi Karya',0,4],['Berkas & Teknologi',4,7],['Peran & Anggota',7,9]] as const
   const complete=sections.filter(([,a,b])=>submissionFields.slice(a,b).every(f=>values[f.key]?.trim())).length
-  return <><Heading tag="PORTOFOLIO MAHASISWA" title={draft?'Edit Karya':'Tambah Karya Baru'} desc="Klik setiap kolom kosong untuk mengisi data contoh. Kamu juga bisa mengubah isinya." action={<Button tone="white" icon="back" onClick={()=>go('portfolio')}>Kembali</Button>}/><div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]"><div className="space-y-4">{sections.map(([title,a,b],i)=><Panel key={title} title={`0${i+1} · ${title}`}><AutoForm fields={submissionFields.slice(a,b)} initial={Object.fromEntries(submissionFields.slice(a,b).map(f=>[f.key,draft?.[f.key]||'']))} onSubmit={()=>{}}>{v=><SyncValues value={v} update={setValues}/>}</AutoForm></Panel>)}</div><Panel title="Kelengkapan Pengajuan" className="lg:sticky lg:top-6"><div aria-live="polite" className="mb-4"><div className="flex justify-between gap-2 font-bold text-forest"><span>Bagian lengkap</span><span>{complete}/3</span></div><progress aria-label="Bagian lengkap" max={3} value={complete} className="mt-2 h-2 w-full accent-forest"/></div><div className="mb-5 space-y-2">{sections.map(([label,a,b])=><div key={label} className="flex items-center gap-2"><Icon name={submissionFields.slice(a,b).every(f=>values[f.key]?.trim())?'check':'clock'} size={16}/>{label}</div>)}</div><div className="grid gap-2"><Button tone="white" onClick={()=>values.title?.trim()?run(600,'Draft karya disimpan.',()=>save(values,'Draft')):notify('Isi judul sebelum menyimpan draft.')}>Simpan Draft</Button><Button after="arrow" onClick={()=>complete===3?run(600,'Karya diajukan untuk verifikasi.',()=>save(values,'Menunggu Verifikasi')):notify('Lengkapi ketiga bagian sebelum mengajukan.')}>Ajukan Verifikasi</Button></div></Panel></div></>
+  return <><Heading tag="PORTOFOLIO MAHASISWA" title={draft?'Edit Karya':'Tambah Karya Baru'} desc="Lengkapi informasi karya Anda sebelum diajukan." action={<Button tone="white" icon="back" onClick={()=>go('portfolio')}>Kembali</Button>}/><div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]"><div className="space-y-4">{sections.map(([title,a,b],i)=><Panel key={title} title={`0${i+1} · ${title}`}><AutoForm fields={submissionFields.slice(a,b)} initial={Object.fromEntries(submissionFields.slice(a,b).map(f=>[f.key,draft?.[f.key]||'']))} onSubmit={()=>{}}>{v=><SyncValues value={v} update={setValues}/>}</AutoForm></Panel>)}</div><Panel title="Kelengkapan Pengajuan" className="lg:sticky lg:top-6"><div aria-live="polite" className="mb-4"><div className="flex justify-between gap-2 font-bold text-forest"><span>Bagian lengkap</span><span>{complete}/3</span></div><progress aria-label="Bagian lengkap" max={3} value={complete} className="mt-2 h-2 w-full accent-forest"/></div><div className="mb-5 space-y-2">{sections.map(([label,a,b])=><div key={label} className="flex items-center gap-2"><Icon name={submissionFields.slice(a,b).every(f=>values[f.key]?.trim())?'check':'clock'} size={16}/>{label}</div>)}</div><div className="grid gap-2"><Button tone="white" onClick={()=>values.title?.trim()?run(600,'Draft karya disimpan.',()=>save(values,'Draft')):notify('Isi judul sebelum menyimpan draft.')}>Simpan Draft</Button><Button after="arrow" onClick={()=>complete===3?run(600,'Karya diajukan untuk verifikasi.',()=>save(values,'Menunggu Verifikasi')):notify('Lengkapi ketiga bagian sebelum mengajukan.')}>Ajukan Verifikasi</Button></div></Panel></div></>
 }
 function SyncValues({value,update}:{value:Values;update:React.Dispatch<React.SetStateAction<Values>>}) {
   useEffect(()=>{update(old=>({...old,...value}))},[value,update])
@@ -447,12 +434,10 @@ const baseMessages:Message[]=[
 function Messages({role,messages,send,mark}:{role:Role;messages:Message[];send:(thread:string,text:string,file?:string)=>void;mark:(thread:string)=>void}) {
   const [thread,setThread]=useState('vireon')
   const [text,setText]=useState('')
-  const [flash,setFlash]=useState(false)
   const [attachment,setAttachment]=useState('')
   const dosen=role==='Dosen'
   const selected=inbox.find(t=>t[0]===thread)||inbox[0]
   const title=selected[dosen?1:2]
-  const sample=dosen?'Terima kasih, tim. Silakan lengkapi dokumentasi berdasarkan catatan kurasi sebelum pengajuan berikutnya.':'Baik, Pak. Kami akan melengkapi skenario pengujian dan mengunggah versi revisinya.'
   useEffect(()=>{mark(thread)},[thread,mark])
   function sendNow(e:FormEvent) {
     e.preventDefault()
@@ -460,7 +445,7 @@ function Messages({role,messages,send,mark}:{role:Role;messages:Message[];send:(
     send(thread,text.trim(),attachment||undefined)
     setText('');setAttachment('')
   }
-  return <><Heading tag="KOMUNIKASI AKADEMIK" title={dosen?'Pesan & Diskusi Kurasi':'Pesan & Konsultasi UI/UX'} desc="Lanjutkan diskusi terkait pekerjaan dan catatan akademik."/><div className="grid gap-4 lg:grid-cols-[1fr_2fr]"><Panel title="Kotak Masuk"><div className="space-y-2">{inbox.map(([id,group,teacher,subject])=><button key={id} aria-pressed={id===thread} onClick={()=>{setThread(id);setText('');setAttachment('')}} className={`flex min-h-11 w-full items-center gap-3 rounded-xl border p-3 text-left ${id===thread?'border-forest bg-mint':'border-line hover:bg-canvas'}`}><Avatar name={initials(dosen?group:teacher)}/><span><strong>{dosen?group:teacher}</strong><span className="block text-muted">{subject}</span></span></button>)}</div></Panel><Panel><div className="mb-4 flex items-center gap-3 border-b border-line pb-4"><Avatar name={initials(title)}/><div><h2 className="font-extrabold">{title}</h2><p className="text-muted">{selected[3]}</p></div></div><div className="max-h-100 min-h-48 space-y-3 overflow-y-auto rounded-xl bg-canvas p-3" aria-live="polite">{messages.filter(m=>m.thread===thread).map(m=><div key={m.id} className={`w-fit max-w-[90%] rounded-xl border border-line p-3 ${m.sender===role?'ml-auto bg-mint':'bg-white'}`}><p>{m.text}</p>{m.file&&<Button tone="quiet" icon="file" onClick={()=>downloadDemo('Lampiran diskusi',m.file!)}>{m.file}</Button>}<p className="mt-1 text-xs font-semibold text-muted">{m.at}</p></div>)}</div><div className="mt-3 flex flex-wrap gap-1">{['Terima kasih!','Baik, akan ditindaklanjuti.','Kapan bisa konsultasi?'].map(x=><Button key={x} tone="white" onClick={()=>setText(x)}>{x}</Button>)}</div><form onSubmit={sendNow} className="mt-3 space-y-2"><label htmlFor="compose" className="block font-semibold">Tulis pesan</label><textarea id="compose" rows={2} value={text} onChange={e=>setText(e.target.value)} onClick={()=>{if(text)return;setFlash(true);setTimeout(()=>setText(old=>old||sample),180);setTimeout(()=>setFlash(false),500)}} className={`${field} ${flash?'ring-2 ring-forest/55':''}`} placeholder="Klik untuk mengisi contoh pesan…"/><div className="flex flex-wrap justify-between gap-2"><Button tone="white" icon={attachment?'x':'file'} onClick={()=>setAttachment(attachment?'':'Lampiran_Konsultasi.pdf')}>{attachment||'Lampirkan contoh'}</Button><Button type="submit" icon="send" disabled={!text.trim()&&!attachment}>Kirim Pesan</Button></div></form></Panel></div></>
+  return <><Heading tag="KOMUNIKASI AKADEMIK" title={dosen?'Pesan & Diskusi Kurasi':'Pesan & Konsultasi UI/UX'} desc="Lanjutkan diskusi terkait pekerjaan dan catatan akademik."/><div className="grid gap-4 lg:grid-cols-[1fr_2fr]"><Panel title="Kotak Masuk"><div className="space-y-2">{inbox.map(([id,group,teacher,subject])=><button key={id} aria-pressed={id===thread} onClick={()=>{setThread(id);setText('');setAttachment('')}} className={`flex min-h-11 w-full items-center gap-3 rounded-xl border p-3 text-left ${id===thread?'border-forest bg-mint':'border-line hover:bg-canvas'}`}><Avatar name={initials(dosen?group:teacher)}/><span><strong>{dosen?group:teacher}</strong><span className="block text-muted">{subject}</span></span></button>)}</div></Panel><Panel><div className="mb-4 flex items-center gap-3 border-b border-line pb-4"><Avatar name={initials(title)}/><div><h2 className="font-extrabold">{title}</h2><p className="text-muted">{selected[3]}</p></div></div><div className="max-h-100 min-h-48 space-y-3 overflow-y-auto rounded-xl bg-canvas p-3" aria-live="polite">{messages.filter(m=>m.thread===thread).map(m=><div key={m.id} className={`w-fit max-w-[90%] rounded-xl border border-line p-3 ${m.sender===role?'ml-auto bg-mint':'bg-white'}`}><p>{m.text}</p>{m.file&&<Button tone="quiet" icon="file" onClick={()=>downloadDemo('Lampiran diskusi',m.file!)}>{m.file}</Button>}<p className="mt-1 text-xs font-semibold text-muted">{m.at}</p></div>)}</div><div className="mt-3 flex flex-wrap gap-1">{['Terima kasih!','Baik, akan ditindaklanjuti.','Kapan bisa konsultasi?'].map(x=><Button key={x} tone="white" onClick={()=>setText(x)}>{x}</Button>)}</div><form onSubmit={sendNow} className="mt-3 space-y-2"><label htmlFor="compose" className="block font-semibold">Tulis pesan</label><textarea id="compose" rows={2} value={text} onChange={e=>setText(e.target.value)} className={field} placeholder="Tulis pesan Anda…"/><div className="flex flex-wrap justify-between gap-2"><Button tone="white" icon={attachment?'x':'file'} onClick={()=>setAttachment(attachment?'':'Lampiran_Konsultasi.pdf')}>{attachment||'Lampirkan contoh'}</Button><Button type="submit" icon="send" disabled={!text.trim()&&!attachment}>Kirim Pesan</Button></div></form></Panel></div></>
 }
 function Notifications({alerts,markAll,open}:{alerts:Alert[];markAll:()=>void;open:(a:Alert)=>void}) {
   const [filter,setFilter]=useState('Semua')
@@ -481,7 +466,7 @@ function Profile({role,data,go,run,notify,save,publicEntries,find,logout,totals}
 function EditProfile({role,go,run,save,notify}:{role:Role;go:Go;run:Run;save:(v:Values)=>void;notify:(x:string)=>void}) {
   const data=profileDefaults(role)
   const fields:FieldSpec[]=[{key:'name',label:'Nama lengkap',sample:data.name},{...email,sample:data.email},{key:'identifier',label:role==='Dosen'?'NIP':'NIM',sample:data.identifier},{key:'program',label:'Program studi',sample:data.program,type:'select',options:['S1 Informatika','S1 Sistem Informasi']},{key:'bio',label:'Biodata singkat',sample:data.bio,type:'textarea'}]
-  return <><Heading tag="PENGATURAN AKUN" title="Edit Profil" desc="Klik kolom kosong untuk mengisi contoh. Hanya kolom yang diisi yang akan diperbarui." action={<Button tone="white" icon="back" onClick={()=>go('profile')}>Kembali</Button>}/><Panel className="max-w-2xl"><AutoForm fields={fields} onSubmit={v=>{const entries=Object.entries(v).filter(([,x])=>x.trim());if(!entries.length)return notify('Isi setidaknya satu kolom untuk memperbarui profil.');run(500,'Profil berhasil diperbarui.',()=>{save(Object.fromEntries(entries));go('profile')})}}>{()=> <Button type="submit" icon="check">Simpan Profil</Button>}</AutoForm></Panel></>
+  return <><Heading tag="PENGATURAN AKUN" title="Edit Profil" desc="Perbarui informasi profil Anda sesuai kebutuhan." action={<Button tone="white" icon="back" onClick={()=>go('profile')}>Kembali</Button>}/><Panel className="max-w-2xl"><AutoForm fields={fields} onSubmit={v=>{const entries=Object.entries(v).filter(([,x])=>x.trim());if(!entries.length)return notify('Isi setidaknya satu kolom untuk memperbarui profil.');run(500,'Profil berhasil diperbarui.',()=>{save(Object.fromEntries(entries));go('profile')})}}>{()=> <Button type="submit" icon="check">Simpan Profil</Button>}</AutoForm></Panel></>
 }
 
 const seededAlerts:Alert[]=(['Dosen','Mahasiswa'] as const).flatMap((role,i)=>[
@@ -624,7 +609,6 @@ export default function App() {
     if(activation.some(same))return 'Pendaftaran ini sudah ada dalam antrean aktivasi.'
     if(!activePrograms.includes(v.program))return 'Pilih program studi yang aktif.'
     const match=adminUsers.find(same)
-    // The existing autofill persona can still demonstrate the registration flow.
     const sample=match?.identifier===teamIds[0]&&v.nim===teamIds[0]&&v.email.toLowerCase()==='maitsa.maulida@student.unsap.ac.id'
     if(match&&!sample)return 'NIM atau email telah digunakan.'
     run(800,sample?'Simulasi berhasil. Akun contoh Maitsa sudah aktif.':'Pendaftaran masuk ke antrean aktivasi.',()=>{
