@@ -49,7 +49,7 @@ const team = ['Maitsa Maulida A.', 'Kireina Naira R.', 'Sonnya Galibah S.', 'M. 
 const teamIds = ['211102045', '211102018', '211102031', '211102024', '211102049']
 const fertigation = 'Sistem Pemantauan Fertigasi Cerdas Berbasis LoRaWAN & TinyML'
 const fertDescription = 'Sistem ini memantau kelembapan media tanam, suhu, dan konduktivitas larutan nutrisi dengan sensor yang terhubung ke ESP32-S3. Paket telemetri dikirim melalui LoRaWAN ke dasbor greenhouse, sementara tugas pembacaan sensor dan pencatatan data dijalankan secara terpisah melalui FreeRTOS.\n\nModel TinyML berjalan di perangkat untuk mengidentifikasi pola kebutuhan air berdasarkan data lingkungan. Operator dapat meninjau rekomendasi interval fertigasi, melihat riwayat pengukuran, dan menggunakan kendali manual ketika koneksi ke gateway terputus.'
-export type Project = { id: string; title: string; name: string; category: number; categoryName?:string; author: string; members: string[]; score: number; tech: string[]; desc: string; file: string; year: number; visual: string; link?: string; contribution?: string }
+export type Project = { id: string; title: string; name: string; category: number; categoryName?:string; author: string; members: string[]; score: number; tech: string[]; desc: string; file: string; previewUrl?: string; year: number; visual: string; link?: string; contribution?: string }
 const categoryOf=(p:Project)=>p.categoryName||categories[p.category]
 const projectsData: Project[] = [
   { id:'puskesmas', title:'Desain Sistem & Rekam Medis Puskesmas Digital (PuskesmasKu)', name:'PuskesmasKu', category:1, author:'Kelompok 4 (Vireon)', members:team, score:92, tech:['Figma','Design System','SATUSEHAT'], desc:'Rancangan sistem rekam medis digital untuk menyederhanakan pendaftaran, antrean, dan pencatatan pasien di Puskesmas. Solusi dirancang bersama petugas layanan primer dengan perhatian pada aksesibilitas dan interoperabilitas SATUSEHAT.', file:'Studi_Kasus_PuskesmasKu.pdf', year:2026, visual:'medical' },
@@ -103,6 +103,7 @@ function Preview({ project, compact = false }: { project: Project; compact?: boo
     event:['#e6e5fe','#493c94','#8e74ed','EVENT OPERATIONS'], book:['#e7efff','#21497f','#5f8df0','DISCOVERY STUDIO'], security:['#dceae6','#153e38','#39ad87','SECURITY OVERVIEW'], garden:['#e0f2dc','#245c44','#73aa58','GROWING STATION'], transit:['#ffead9','#7a431f','#ef9959','CAMPUS MOBILITY'], energy:['#fbefd4','#644712','#d6a544','ENERGY MONITOR'], mobile:['#e7eaff','#354277','#8399fa','UNIVERSITY SERVICES']
   }
   const [bg,dark,accent,label] = themes[project.visual] || ['#dcefe7','#105740','#27aa7e','CLINICAL WORKSPACE']
+  if(project.previewUrl && !failed) return <div className="relative h-full min-h-0 bg-canvas"><img className="size-full object-cover" src={project.previewUrl} alt={`Pratinjau ${project.name}`} onError={()=>setFailed(true)}/></div>
   if(project.visual==='photo'&&!failed) return <div className="relative h-full min-h-0 bg-[#25483c]"><img className="size-full object-cover" src="/fertigasi.png" alt="Perangkat sensor fertigasi di rumah tanam" onError={()=>setFailed(true)}/></div>
   return <svg role="img" aria-label={`Pratinjau ${project.name}${failed ? ' (ilustrasi pengganti)' : ''}`} viewBox={`0 0 560 ${compact ? 280 : 320}`} preserveAspectRatio="xMidYMid slice" className="size-full" style={{background:bg}}>
     <rect width="560" height="320" fill={bg}/><circle cx="515" cy="27" r="112" fill={accent} opacity=".08"/><circle cx="60" cy="300" r="120" fill={accent} opacity=".12"/><path d="M0 256 560 68M0 270 560 82M0 284 560 96M0 298 560 110" stroke={accent} strokeOpacity=".13"/>
@@ -244,7 +245,7 @@ export function AutoForm({ fields, initial = {}, quickFill, children, onSubmit }
     return <div key={f.key}><label htmlFor={props.id} className="mb-1.5 block font-semibold">{f.label}</label>
       {f.type==='textarea' ? <textarea {...props} rows={f.key==='desc'?5:3} className={field}/>
       :f.type==='select' ? <select {...props} className={field}><option value="">{f.placeholder||`Pilih ${f.label.toLowerCase()}`}</option>{f.options?.map(o=><option key={o}>{o}</option>)}</select>
-      :f.type==='upload' ? <label htmlFor={props.id} className={`${field} flex min-h-23 cursor-pointer items-center justify-center gap-3 border-dashed bg-canvas p-4 text-left text-forest`}><input id={props.id} type="file" accept="image/*,.pdf" className="hidden" onChange={e=>{const file=e.target.files?.[0];if(file){set(f.key,file.name);setPreviews(o=>({...o,[f.key]:file.type.startsWith('image/')?URL.createObjectURL(file):''}))}}}/>{values[f.key]?(previews[f.key]?<span className="h-12 w-16 overflow-hidden rounded-lg"><img src={previews[f.key]} alt={values[f.key]} className="size-full object-cover"/></span>:<Icon name="file"/>):<Icon name="upload"/>}<span>{values[f.key]||'Klik untuk memilih berkas gambar / PDF'}<span className="block text-muted">{values[f.key]?'Berkas dipilih':'Format Gambar / PDF'}</span></span></label>
+      :f.type==='upload' ? <label htmlFor={props.id} className={`${field} flex min-h-23 cursor-pointer items-center justify-center gap-3 border-dashed bg-canvas p-4 text-left text-forest`}><input id={props.id} type="file" accept="image/*,.pdf" className="hidden" onChange={e=>{const file=e.target.files?.[0];if(file){const url=file.type.startsWith('image/')?URL.createObjectURL(file):'';set(f.key,file.name);set(`${f.key}Preview`,url);setPreviews(o=>({...o,[f.key]:url}))}}}/>{values[f.key]?(previews[f.key]||values[`${f.key}Preview`] ? <span className="h-12 w-16 overflow-hidden rounded-lg"><img src={previews[f.key]||values[`${f.key}Preview`]} alt={values[f.key]} className="size-full object-cover"/></span>:<Icon name="file"/>):<Icon name="upload"/>}<span>{values[f.key]||'Klik untuk memilih berkas gambar / PDF'}<span className="block text-muted">{values[f.key]?'Berkas dipilih':'Format Gambar / PDF'}</span></span></label>
       :<div className="relative"><input {...props} className={`${field} ${f.type==='password'?'pr-12':''}`} type={f.type==='password'&&!eyes[f.key]?'password':f.type==='email'?'email':'text'} autoComplete="off"/>{f.type==='password'&&<button type="button" aria-label={eyes[f.key]?'Sembunyikan kata sandi':'Tampilkan kata sandi'} aria-pressed={!!eyes[f.key]} onClick={()=>setEyes(o=>({...o,[f.key]:!o[f.key]}))} className="absolute top-0 right-0 grid size-11 place-items-center rounded-xl text-muted"><Icon name="eye" size={19}/></button>}</div>}
     </div>
   })}{children(values)}</form>
@@ -479,7 +480,7 @@ const seededAlerts:Alert[]=(['Dosen','Mahasiswa'] as const).flatMap((role,i)=>[
 ])
 function upsert(entries:Entry[],item:Entry) { return entries.some(e=>e.id===item.id)?entries.map(e=>e.id===item.id?item:e):[item,...entries] }
 function draftFrom(p:Project):Values {
-  return {title:p.title,category:categoryOf(p),year:String(p.year),desc:p.desc,file:p.file,link:p.link||'',tools:p.tech.join(', '),contribution:p.contribution||'',members:p.members.map(m=>team.includes(m)?`${teamIds[team.indexOf(m)]} - ${m}`:m).join(', ')}
+  return {title:p.title,category:categoryOf(p),year:String(p.year),desc:p.desc,file:p.file,filePreview:p.previewUrl||'',link:p.link||'',tools:p.tech.join(', '),contribution:p.contribution||'',members:p.members.map(m=>team.includes(m)?`${teamIds[team.indexOf(m)]} - ${m}`:m).join(', ')}
 }
 function loadStorage<T>(key: string, fallback: T): T {
   try {
@@ -674,7 +675,24 @@ export default function App() {
     const projectId=id||`karya-${Date.now()}`
     const existing=id?all.find(p=>p.id===id):undefined
     const members=(v.members||'').split(',').map(m=>m.trim().replace(/^\d+\s*-\s*/,'')).filter(Boolean)
-    const p:Project={id:projectId,title:v.title.trim(),name:existing?.name||short(v.title,29),category:Math.max(0,categories.indexOf(v.category)),categoryName:v.category||existing?.categoryName,author:'Kelompok 4 (Vireon)',members:members.length?members:team,score:existing?.score||94,tech:(v.tools||'').split(',').map(t=>t.trim()).filter(Boolean),desc:v.desc||'',file:v.file||'Lampiran_Karya_Demo.pdf',year:Number(v.year)||2026,visual:existing?.visual||'photo',link:v.link,contribution:v.contribution}
+    const p:Project={
+      id:projectId,
+      title:v.title.trim(),
+      name:existing?.name||short(v.title,29),
+      category:Math.max(0,categories.indexOf(v.category)),
+      categoryName:v.category||existing?.categoryName,
+      author:profiles.Mahasiswa.name||'Kelompok 4 (Vireon)',
+      members:members.length?members:team,
+      score:existing?.score||94,
+      tech:(v.tools||'').split(',').map(t=>t.trim()).filter(Boolean),
+      desc:v.desc||'',
+      file:v.file||'Lampiran_Karya_Demo.pdf',
+      previewUrl:v.filePreview||existing?.previewUrl,
+      year:Number(v.year)||2026,
+      visual:existing?.visual||(v.filePreview?'custom':'event'),
+      link:v.link,
+      contribution:v.contribution
+    }
     const item:Entry={id:projectId,code:portfolio.find(e=>e.id===projectId)?.code||`PRJ-${p.year}-${['IOT','UIX','WEB','AID','SEC'][p.category]}-${String(92+custom.length).padStart(3,'0')}`,status}
     setCustom(old=>[p,...old.filter(x=>x.id!==projectId)])
     setPortfolio(old=>upsert(old,item))
