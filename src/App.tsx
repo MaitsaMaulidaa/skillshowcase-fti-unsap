@@ -257,7 +257,7 @@ const registerFields:FieldSpec[]=[
   pass,{...pass,key:'confirm',label:'Konfirmasi kata sandi'},
   {key:'agree',label:'Saya menyetujui Syarat & Ketentuan.',sample:'yes',type:'check'}
 ]
-function Auth({page,go,run,login,notify,programs,registerUser,loginRole}:{page:string;go:Go;run:Run;login:(role:PortalRole)=>void;notify:(s:string)=>void;programs:string[];registerUser:(v:Values)=>string;loginRole:(email:string)=>PortalRole|null}) {
+function Auth({page,go,run,login,notify,programs,registerUser,loginRole}:{page:string;go:Go;run:Run;login:(role:PortalRole)=>void;notify:(s:string)=>void;programs:string[];registerUser:(v:Values)=>string;loginRole:(email:string,password:string)=>PortalRole|null}) {
   const [done,setDone]=useState('')
   const register=page==='register', forgot=page==='forgot'
   const fields=register?registerFields.map(f=>f.key==='program'?{...f,options:programs,sample:programs[0]||''}:f):forgot?[email]:[email,pass,{key:'remember',label:'Ingat saya',sample:'yes',type:'check' as const}]
@@ -270,7 +270,7 @@ function Auth({page,go,run,login,notify,programs,registerUser,loginRole}:{page:s
       if(register&&v.password!==v.confirm)return notify('Konfirmasi kata sandi belum cocok.')
       if(register){const error=registerUser(v);if(error)notify(error)}
       else if(forgot)run(600,'Simulasi pemulihan berhasil.',()=>setDone(v.email))
-      else {const role=v.password===pass.sample?loginRole(v.email):null;if(role)run(700,'Berhasil masuk ke portal.',()=>login(role));else notify('Email atau kata sandi tidak cocok, atau akun belum aktif.')}
+      else {const role=loginRole(v.email,v.password);if(role)run(700,'Berhasil masuk ke portal.',()=>login(role));else notify('Email atau kata sandi tidak cocok, atau akun belum aktif.')}
     }}>{()=> <><Button type="submit" after="arrow" className="w-full">{register?'Buat Akun':forgot?'Kirim Tautan Pemulihan':'Masuk'}</Button>{!register&&!forgot&&<Button tone="quiet" onClick={()=>go('forgot')} className="w-full">Lupa kata sandi?</Button>}</>}</AutoForm>}
     <div className="mt-3 flex flex-col items-center border-t border-line pt-2">{register||forgot?<Button tone="quiet" onClick={()=>go('login')}>Kembali ke Masuk</Button>:<div className="flex flex-wrap items-center justify-center text-muted">Belum punya akun? <Button tone="quiet" onClick={()=>go('register')}>Daftar sekarang</Button></div>}<Button tone="quiet" icon="back" onClick={()=>go('home')}>Kembali ke Beranda</Button></div>
   </div></div>
@@ -508,10 +508,12 @@ export default function App() {
   const [adminUsers,setAdminUsers]=useState<AdminUser[]>(()=>loadStorage('skillshowcase_users',initialUsers))
   const [admin,setAdmin]=useState(adminIdentity)
   const [activation,setActivation]=useState<AdminUser[]>(()=>loadStorage('skillshowcase_activation',[]))
-  const [audit,setAudit]=useState(()=>loadStorage('skillshowcase_audit',initialAudit()))
+  const [audit,setAudit]=useState<Audit[]>(()=>loadStorage('skillshowcase_audit',initialAudit()))
+  const [userPasswords,setUserPasswords]=useState<Record<string,string>>(()=>loadStorage('skillshowcase_passwords',{}))
   useEffect(()=>{try{window.localStorage.setItem('skillshowcase_users',JSON.stringify(adminUsers))}catch{}},[adminUsers])
   useEffect(()=>{try{window.localStorage.setItem('skillshowcase_activation',JSON.stringify(activation))}catch{}},[activation])
   useEffect(()=>{try{window.localStorage.setItem('skillshowcase_audit',JSON.stringify(audit))}catch{}},[audit])
+  useEffect(()=>{try{window.localStorage.setItem('skillshowcase_passwords',JSON.stringify(userPasswords))}catch{}},[userPasswords])
   const [registry,setRegistry]=useState(initialCategories)
   const [programs,setPrograms]=useState(initialPrograms)
   const [policy,setPolicy]=useState(originalPolicy)
@@ -607,7 +609,8 @@ export default function App() {
   const logAlert=(targetRole:Role,kind:Alert['kind'],title:string,text:string,target:string,project?:string)=>setAlerts(a=>[{id:Date.now(),role:targetRole,kind,title,text,target,project,at:timelineDate(),read:false},...a])
   const writeAudit=(action:string,status='Berhasil',actorName=admin.name,actorRole:Role='Admin')=>{
     const at=Date.now()
-const [audit,setAudit]=useState<Audit[]>(()=>loadStorage('skillshowcase_audit',initialAudit()))  }
+    setAudit(old=>[{id:`${at}-${old.length}`,name:actorName,role:actorRole,action,at,ip:'—',status},...old])
+  }
   const logout=()=>{
     if(pending.current)return
     session.current=null
@@ -616,27 +619,32 @@ const [audit,setAudit]=useState<Audit[]>(()=>loadStorage('skillshowcase_audit',i
   }
   const registerUser=(v:Values)=>{
     const nimValue=v.nim.trim()
+    const emailKey=v.email.trim().toLowerCase()
     const currentYear=new Date().getFullYear()%100
     if(!/^\d{12}$/.test(nimValue))return 'Format NIM tidak valid. NIM harus terdiri dari 12 digit angka.'
     const entryYear=Number(nimValue.slice(0,2))
     if(entryYear<15||entryYear>currentYear)return `Tahun masuk pada NIM (${nimValue.slice(0,2)}) tidak valid.`
-    const same=(u:AdminUser)=>u.identifier===nimValue||u.email.toLowerCase()===v.email.trim().toLowerCase()
+    const same=(u:AdminUser)=>u.identifier===nimValue||u.email.toLowerCase()===emailKey
     if(activation.some(same))return 'Pendaftaran ini sudah ada dalam antrean aktivasi.'
     if(!activePrograms.includes(v.program))return 'Pilih program studi yang aktif.'
     const match=adminUsers.find(same)
-    const sample=match?.identifier===teamIds[0]&&nimValue===teamIds[0]&&v.email.toLowerCase()==='maitsa.maulida@student.unsap.ac.id'
+    const sample=match?.identifier===teamIds[0]&&nimValue===teamIds[0]&&emailKey==='maitsa.maulida@student.unsap.ac.id'
     if(match&&!sample)return 'NIM atau email telah digunakan.'
     run(800,sample?'Simulasi berhasil. Akun contoh Maitsa sudah aktif.':'Pendaftaran masuk ke antrean aktivasi.',()=>{
       if(!sample){
         setActivation(old=>[...old,{id:`reg-${Date.now()}`,identifier:nimValue,email:v.email.trim(),name:v.name.trim(),role:'Mahasiswa',unit:v.program,status:'Nonaktif'}])
+        setUserPasswords(old=>({...old,[emailKey]:v.password}))
         writeAudit(`Mendaftarkan akun ${v.name.trim()}`,'Menunggu',v.name.trim(),'Mahasiswa')
       }
       go('login')
     })
     return ''
   }
-  const resolveLogin=(address:string):PortalRole|null=>{
+  const resolveLogin=(address:string,password:string):PortalRole|null=>{
     const value=address.trim().toLowerCase()
+    const savedPassword=userPasswords[value]
+    const validPass=savedPassword?password===savedPassword:password===pass.sample
+    if(!validPass)return null
     if(value===quickAccounts.Admin||value===admin.email.toLowerCase())return 'Admin'
     if(activation.some(u=>u.email.toLowerCase()===value))return null
     const user=adminUsers.find(u=>u.email.toLowerCase()===value||(u.id===nip&&value===quickAccounts.Dosen)||(u.id===teamIds[0]&&[quickAccounts.Mahasiswa,'maitsa.maulida@student.unsap.ac.id'].includes(value)))
@@ -692,7 +700,7 @@ const [audit,setAudit]=useState<Audit[]>(()=>loadStorage('skillshowcase_audit',i
   else if(auth)view=<Auth page={page} go={go} run={run} login={r=>{session.current=r;setExpanded(false);navigate({role:r,page:'home'})}} notify={notify} programs={activePrograms} registerUser={registerUser} loginRole={resolveLogin}/>
   else if(role==='Admin'&&page!=='detail')view=<Admin page={page} go={go} run={run} notify={notify} logout={logout} admin={admin} users={adminUsers} works={works} audit={audit} activation={activation} categories={registry} programs={programs} policy={policy} pending={awaiting} workTotal={workTotal}
     updateUser={u=>{if(u.id==='admin'){setAdmin(u);writeAudit('Memperbarui profil administrator');return}const previous=adminUsers.find(x=>x.id===u.id);setAdminUsers(old=>previous?old.map(x=>x.id===u.id?u:x):[u,...old]);writeAudit(!previous?`Menambah ${u.name}`:u.reset&&!previous.reset?`Mencatat reset sandi ${u.name}`:`Memperbarui ${u.name}`)}}
-    removeUser={u=>{setAdminUsers(old=>old.filter(x=>x.id!==u.id));writeAudit(`Menghapus ${u.name}`)}}
+    removeUser={u=>{setAdminUsers(old=>old.filter(x=>x.id!==u.id));setUserPasswords(old=>{const next={...old};delete next[u.email.toLowerCase()];return next});writeAudit(`Menghapus ${u.name}`)}}
     activate={u=>{setActivation(old=>old.filter(x=>x.id!==u.id));setAdminUsers(old=>[{...u,status:'Aktif'},...old]);writeAudit(`Mengaktifkan ${u.name}${policy.emails?' · notifikasi email simulasi dicatat':''}`)}}
     visibility={(items,visible)=>{setVisibility(old=>({...old,...Object.fromEntries(items.map(w=>[w.project.id,visible]))}));writeAudit(`${visible?'Menayangkan':'Menyembunyikan'} ${items.map(w=>w.project.name).join(', ')}`)}}
     removeWorks={items=>{const ids=items.map(w=>w.project.id);setDeleted(old=>[...old,...ids]);setQueue(old=>old.filter(e=>!ids.includes(e.id)));setPortfolio(old=>old.filter(e=>!ids.includes(e.id)));setApproved(old=>old.filter(pid=>!ids.includes(pid)));setAlerts(old=>old.filter(a=>!a.project||!ids.includes(a.project)));writeAudit(`Menghapus ${items.map(w=>w.project.name).join(', ')}`)}}
