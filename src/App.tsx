@@ -229,6 +229,7 @@ export type Run = (time:number,message:string,action?:()=>void)=>void
 export function AutoForm({ fields, initial = {}, quickFill, children, onSubmit }: { fields:FieldSpec[]; initial?:Values; quickFill?:(values:Values,fill:(values:Values)=>void)=>ReactNode; children:(values:Values)=>ReactNode; onSubmit:(values:Values,submitter?:string)=>void }) {
   const [values,setValues]=useState<Values>(initial)
   const [eyes,setEyes]=useState<Record<string,boolean>>({})
+  const [previews,setPreviews]=useState<Record<string,string>>({})
   const set=(k:string,v:string)=>setValues(old=>({...old,[k]:v}))
   function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -243,7 +244,7 @@ export function AutoForm({ fields, initial = {}, quickFill, children, onSubmit }
     return <div key={f.key}><label htmlFor={props.id} className="mb-1.5 block font-semibold">{f.label}</label>
       {f.type==='textarea' ? <textarea {...props} rows={f.key==='desc'?5:3} className={field}/>
       :f.type==='select' ? <select {...props} className={field}><option value="">{f.placeholder||`Pilih ${f.label.toLowerCase()}`}</option>{f.options?.map(o=><option key={o}>{o}</option>)}</select>
-      :f.type==='upload' ? <label htmlFor={props.id} className={`${field} flex min-h-23 cursor-pointer items-center justify-center gap-3 border-dashed bg-canvas p-4 text-left text-forest`}><input id={props.id} type="file" className="hidden" onChange={e=>{const file=e.target.files?.[0];if(file)set(f.key,file.name)}}/>{values[f.key]?<span className="h-12 w-16 overflow-hidden rounded-lg"><Preview project={projectsData[1]}/></span>:<Icon name="upload"/>}<span>{values[f.key]||'Klik untuk memilih berkas PDF'}<span className="block text-muted">{values[f.key]?'Berkas dipilih':'Format PDF'}</span></span></label>
+      :f.type==='upload' ? <label htmlFor={props.id} className={`${field} flex min-h-23 cursor-pointer items-center justify-center gap-3 border-dashed bg-canvas p-4 text-left text-forest`}><input id={props.id} type="file" accept="image/*,.pdf" className="hidden" onChange={e=>{const file=e.target.files?.[0];if(file){set(f.key,file.name);setPreviews(o=>({...o,[f.key]:file.type.startsWith('image/')?URL.createObjectURL(file):''}))}}}/>{values[f.key]?(previews[f.key]?<span className="h-12 w-16 overflow-hidden rounded-lg"><img src={previews[f.key]} alt={values[f.key]} className="size-full object-cover"/></span>:<Icon name="file"/>):<Icon name="upload"/>}<span>{values[f.key]||'Klik untuk memilih berkas gambar / PDF'}<span className="block text-muted">{values[f.key]?'Berkas dipilih':'Format Gambar / PDF'}</span></span></label>
       :<div className="relative"><input {...props} className={`${field} ${f.type==='password'?'pr-12':''}`} type={f.type==='password'&&!eyes[f.key]?'password':f.type==='email'?'email':'text'} autoComplete="off"/>{f.type==='password'&&<button type="button" aria-label={eyes[f.key]?'Sembunyikan kata sandi':'Tampilkan kata sandi'} aria-pressed={!!eyes[f.key]} onClick={()=>setEyes(o=>({...o,[f.key]:!o[f.key]}))} className="absolute top-0 right-0 grid size-11 place-items-center rounded-xl text-muted"><Icon name="eye" size={19}/></button>}</div>}
     </div>
   })}{children(values)}</form>
